@@ -1,0 +1,120 @@
+{
+ "name": "Beispiel: Cockpit",
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Europe/Berlin",
+  "saveDataSuccessExecution": "none"
+ },
+ "nodes": [
+  {
+   "name": "Cockpit abrufen",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "<webhook-pfad>",
+    "responseMode": "responseNode",
+    "options": {}
+   }
+  },
+  {
+   "name": "Läufe laden",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    220,
+    0
+   ],
+   "executeOnce": true,
+   "alwaysOutputData": true,
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "<DATA_TABLE_ID>"
+    },
+    "returnAll": true,
+    "filters": {},
+    "options": {}
+   }
+  },
+  {
+   "name": "Kennzahlen rechnen",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    440,
+    0
+   ],
+   "notes": "Why Code: Kennzahlen und Regelquote über alle Zeilen in einem Schritt statt mehrerer Aggregate- und Set-Knoten.",
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// Rechnet aus den Läufen der letzten 40 Tage die Kennzahlen der Demo. Keine Texte der Besucher in der Tabelle, Kosten bleiben intern.\n// Tabellenstatus: entwurf, mensch, medical (erfolgreiche Läufe), fehler, abgelehnt. Gesparte Minuten sind eine feste Annahme je Lauf:\n// triage 6, crm 1 je Datensatz (höchstens 40), fehler 20. Automatisierungsquote = Läufe mit Status entwurf geteilt durch alle erfolgreichen Läufe.\nconst zeilen = $input.all().map(i => i.json || {}).filter(r => r.lauf_id && r.tag);\nconst heute = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 10);\nconst zahl = (x) => { const n = Number(x); return x !== null && x !== '' && Number.isFinite(n) ? n : null; };\nconst summe = (feld, rs) => rs.reduce((a, r) => a + (zahl(r[feld]) || 0), 0);\nconst ok = zeilen.filter(r => ['entwurf', 'mensch', 'medical'].includes(r.status));\nconst g = summe('regeln_gesamt', ok), r = summe('regeln_ok', ok);\nconst minuten = ok.reduce((a, x) => a + (x.art === 'triage' ? 6 : x.art === 'crm' ? Math.min(40, zahl(x.zaehler) || 0) : x.art === 'fehler' ? 20 : 0), 0);\nreturn [{ json: {\n  ok: true, stand: new Date().toISOString(), heute: zeilen.filter(x => x.tag === heute).length, gesamt: zeilen.length,\n  triage: ok.filter(x => x.art === 'triage').length, crm: ok.filter(x => x.art === 'crm').length, fehler: ok.filter(x => x.art === 'fehler').length,\n  minuten_gespart: minuten,\n  automatisierungsquote: ok.length ? Math.round(ok.filter(x => x.status === 'entwurf').length / ok.length * 1000) / 1000 : null,\n  regeln_geprueft: g, regeln_ok: r, regeln_quote: g ? Math.round(r / g * 1000) / 1000 : null,\n  dauer_ms_schnitt: ok.length ? Math.round(summe('dauer_ms', ok) / ok.length) : null,\n  letzte: zeilen.slice().sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))).slice(0, 5).map(x => ({ zeit: x.zeit, art: x.art, status: x.status, dauer_ms: zahl(x.dauer_ms), zaehler: zahl(x.zaehler) })),\n} }];\n"
+   }
+  },
+  {
+   "name": "Cockpit senden",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.4,
+   "position": [
+    660,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json) }}",
+    "options": {
+     "responseHeaders": {
+      "entries": [
+       {
+        "name": "Cache-Control",
+        "value": "no-store"
+       }
+      ]
+     }
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Cockpit abrufen": {
+   "main": [
+    [
+     {
+      "node": "Läufe laden",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Läufe laden": {
+   "main": [
+    [
+     {
+      "node": "Kennzahlen rechnen",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Kennzahlen rechnen": {
+   "main": [
+    [
+     {
+      "node": "Cockpit senden",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ }
+}

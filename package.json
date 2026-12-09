@@ -1,0 +1,15 @@
+{
+  "name": "ki-automation-beispiele",
+  "version": "1.0.0",
+  "description": "Regelkern für drei KI-Agenten (Support-Triage, CRM-Datenqualität, Fehleranalyse): Die KI schlägt vor, feste Regeln prüfen, ein Mensch gibt frei.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

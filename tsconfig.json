@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": [],
+    "strict": true,
+    "alwaysStrict": false,
+    "moduleDetection": "legacy",
+    "rootDir": "src",
+    "outDir": "dist",
+    "removeComments": false,
+    "noEmitOnError": true,
+    "newLine": "lf"
+  },
+  "include": ["src/*.ts"]
+}
